@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>リトル・アウェイ 街歩きの試作</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+html,body{margin:0;height:100%;background:#2a2118;overflow:hidden;font-family:"Hiragino Maru Gothic ProN","Rounded Mplus 1c","Yu Gothic UI","Meiryo",sans-serif;touch-action:none}
+#stage{position:fixed;inset:0;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.pill{position:absolute;background:rgba(255,250,240,.92);color:#4a3a2a;border-radius:999px;padding:.45em 1.05em;font-weight:700;font-size:clamp(12px,2.1vh,18px);box-shadow:0 2px 8px rgba(0,0,0,.18);white-space:nowrap}
+#coin{top:max(12px,env(safe-area-inset-top));right:calc(max(14px,env(safe-area-inset-right)) + 9.5em)}
+#reqs{top:max(12px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right))}
+#mapbtn{position:absolute;top:max(12px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));width:clamp(44px,8vh,62px);height:clamp(40px,7vh,54px);border-radius:14px;background:rgba(255,250,240,.92);display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+#mapbtn svg{width:60%;height:60%}
+#book{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));cursor:pointer}
+#talk{position:absolute;right:calc(max(14px,env(safe-area-inset-right)) + 8.6em);bottom:max(14px,env(safe-area-inset-bottom));background:#e8732c;color:#fff;border-radius:999px;font-weight:800;font-size:clamp(15px,2.8vh,24px);padding:.55em 1.4em;box-shadow:0 3px 10px rgba(0,0,0,.25);opacity:0;transition:opacity .2s,transform .2s;pointer-events:none}
+#talk.on{opacity:1;pointer-events:auto;transform:scale(1.06)}
+#talk.on::after{content:"";position:absolute;inset:-5px;border-radius:999px;border:3px solid rgba(255,255,255,.85);animation:ring 1.4s ease-out infinite}
+@keyframes ring{from{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(1.25)}}
+#touch{position:absolute;inset:0}
+#stick{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));width:clamp(110px,26vh,170px);height:clamp(110px,26vh,170px);border-radius:50%;background:radial-gradient(circle,rgba(255,250,240,.28),rgba(255,250,240,.14));border:2px solid rgba(255,250,240,.6);box-shadow:inset 0 0 18px rgba(0,0,0,.15);pointer-events:none;opacity:.45;transition:opacity .25s}
+#stick.live{opacity:1;transition:none}
+#lookhint{position:absolute;right:max(16px,env(safe-area-inset-right));top:42%;transform:translateY(-50%);font-size:clamp(11px,1.8vh,15px);color:#fff;background:rgba(40,30,20,.6);padding:.3em .8em;border-radius:12px;text-align:center;line-height:1.35;pointer-events:none;transition:opacity .6s}
+#lookhint b{display:block;font-size:1.6em;line-height:1}
+#gear{position:absolute;top:max(12px,env(safe-area-inset-top));left:calc(max(14px,env(safe-area-inset-left)) + clamp(44px,8vh,62px) + 10px);width:clamp(40px,7vh,54px);height:clamp(40px,7vh,54px);border-radius:14px;background:rgba(255,250,240,.92);display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.18);font-size:clamp(18px,3.6vh,26px);cursor:pointer}
+#tune{position:absolute;top:calc(max(12px,env(safe-area-inset-top)) + clamp(48px,8.5vh,64px));left:max(14px,env(safe-area-inset-left));z-index:6;background:#fffaf0;border-radius:16px;padding:.8em 1.1em;box-shadow:0 6px 20px rgba(0,0,0,.3);color:#3f3022;display:none;font-size:clamp(12px,2.2vh,16px);font-weight:700;min-width:15em}
+#tune.show{display:block}
+#tune label{display:block;margin:.3em 0 .6em}#tune input{width:100%}#tune small{color:#8a7660;font-weight:400}
+.bubble.up{transform:translate(-50%,0)}
+.bubble.up::after{top:-8px;bottom:auto;border:8px solid transparent;border-top:0;border-bottom-color:#fffaf0}
+.bubble.call{white-space:normal;max-width:16em;text-align:center;line-height:1.25}
+.bubble.side{transform:translate(0,-50%)}.bubble.side::after{left:-8px;top:50%;bottom:auto;margin:-8px 0 0;border:8px solid transparent;border-left:0;border-right-color:#fffaf0}
+.bubble.sideL{transform:translate(-100%,-50%)}.bubble.sideL::after{left:auto;right:-8px;top:50%;bottom:auto;margin:-8px 0 0;border:8px solid transparent;border-right:0;border-left-color:#fffaf0}
+.bubble.near.side::after{border-right-color:#e8732c}.bubble.near.sideL::after{border-left-color:#e8732c}.bubble.near small{color:#fff}
+.bubble.call small{display:block;font-weight:700;font-size:.8em;color:#8a7660}
+.bubble.call.near small{color:#fff}
+.bubble.call.near{pointer-events:auto;cursor:pointer}
+#knob{position:absolute;left:50%;top:50%;width:44%;height:44%;margin:-22% 0 0 -22%;border-radius:50%;background:radial-gradient(circle at 40% 35%,#fffaf0,#e9dcc6);box-shadow:0 3px 10px rgba(0,0,0,.3)}
+#stickhint{position:absolute;left:50%;top:-1.9em;transform:translateX(-50%);font-size:clamp(11px,1.8vh,15px);color:#fff;background:rgba(40,30,20,.6);padding:.15em .7em;border-radius:999px;white-space:nowrap;transition:opacity .6s}
+.bubble{position:absolute;transform:translate(-50%,-100%);background:#fffaf0;color:#4a3a2a;font-weight:800;border-radius:14px;padding:.35em .9em;font-size:clamp(12px,2.3vh,19px);box-shadow:0 2px 8px rgba(0,0,0,.2);pointer-events:none;white-space:nowrap}
+.bubble::after{content:"";position:absolute;left:50%;bottom:-8px;margin-left:-8px;border:8px solid transparent;border-bottom:0;border-top-color:#fffaf0}
+.bubble.done{background:#e9f4e4;color:#3d6b35}.bubble.done::after{border-top-color:#e9f4e4}
+/* 会話 */
+#dlg{position:absolute;inset:0;display:none;background:linear-gradient(90deg,rgba(30,22,14,.55),rgba(30,22,14,.15))}
+#dlg.show{display:block}
+#dlgface{position:absolute;right:1%;bottom:0;height:92%;max-width:45%;object-fit:contain;object-position:bottom right;filter:drop-shadow(0 6px 18px rgba(0,0,0,.35));animation:pop .28s ease-out}
+@keyframes pop{from{opacity:0}to{opacity:1}}
+#dlgbox{position:absolute;left:max(4%,env(safe-area-inset-left));top:8%;width:52%;background:#fffaf0;border-radius:20px;padding:1.1em 1.3em;box-shadow:0 6px 24px rgba(0,0,0,.3);color:#3f3022}
+#dlgname{font-size:clamp(11px,1.9vh,15px);color:#b06a35;font-weight:800;margin-bottom:.3em}
+#dlgen{font-size:clamp(17px,3.6vh,30px);font-weight:800;line-height:1.3}
+#dlgja{font-size:clamp(12px,2.1vh,17px);color:#7d6a55;margin-top:.35em}
+#choices{position:absolute;left:max(4%,env(safe-area-inset-left));bottom:7%;width:50%;z-index:2;display:flex;flex-direction:column;gap:.6em}
+.ch{background:#fff;border:3px solid #e8d8bf;border-radius:16px;padding:.55em 1em;font-size:clamp(15px,3vh,25px);font-weight:700;color:#3f3022;cursor:pointer;box-shadow:0 3px 8px rgba(0,0,0,.15);transition:transform .1s}
+.ch:active{transform:scale(.97)}
+.ch.ok{background:#e4f3dc;border-color:#7cb867}.ch.ng{background:#fbe3dc;border-color:#e09a83;animation:shake .3s}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+#reward{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%) scale(.6);opacity:0;background:#fff3cf;color:#a5650f;font-weight:900;font-size:clamp(20px,5vh,40px);padding:.5em 1.2em;border-radius:20px;box-shadow:0 6px 24px rgba(0,0,0,.3);pointer-events:none;transition:all .35s cubic-bezier(.2,1.6,.4,1)}
+#reward.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+/* ことば帳 */
+#bookp{position:absolute;inset:5% 12% 22% 12%;z-index:4;background:#fffaf0;border-radius:20px;box-shadow:0 8px 30px rgba(0,0,0,.35);display:none;padding:1.2em 1.5em;color:#3f3022;overflow:auto}
+#bookp.show{display:block}
+#bookp h2{margin:0 0 .6em;font-size:clamp(16px,3vh,24px)}
+#bookp li{margin:.4em 0;font-size:clamp(14px,2.6vh,21px)}#bookp li span{color:#8a7660;font-size:.8em;margin-left:.6em}
+#bookclose{position:absolute;right:1em;top:.8em;font-weight:800;cursor:pointer;font-size:clamp(14px,2.6vh,20px)}
+#hint{display:inline-block;margin-top:.5em;font-size:clamp(11px,1.9vh,15px);color:#b06a35;font-weight:700;border:2px solid #f0d9bd;border-radius:999px;padding:.2em .8em;cursor:pointer}
+#dlgja.hide{display:none}
+.miss{align-self:flex-start;background:#fff;color:#c4452b;font-weight:800;font-size:clamp(12px,2.1vh,16px);margin:-.25em 0 0 .4em;padding:.2em .8em;border-radius:999px;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.bubble.near{background:#e8732c;color:#fff;transform:translate(-50%,-100%) scale(1.12)}.bubble.near::after{border-top-color:#e8732c}
+.bubble.near.side{transform:translate(0,-50%) scale(1.06)}.bubble.near.sideL{transform:translate(-100%,-50%) scale(1.06)}.bubble.near.up{transform:translate(-50%,0) scale(1.06)}
+#clear{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(30,22,14,.45);z-index:5}#clear.show{display:flex}
+#clear div{background:#fffaf0;border-radius:22px;padding:1.2em 2em;text-align:center;color:#3f3022;box-shadow:0 8px 30px rgba(0,0,0,.35);animation:pop .3s ease-out}#clear b{display:block;font-size:clamp(18px,4.2vh,32px)}#clear p{color:#7d6a55;font-size:clamp(12px,2.3vh,17px)}#clear span{display:inline-block;background:#e8732c;color:#fff;border-radius:999px;padding:.4em 1.5em;font-weight:800}
+#toast{position:absolute;left:50%;top:16%;transform:translateX(-50%);background:rgba(40,30,20,.82);color:#fff;padding:.5em 1.1em;border-radius:12px;font-size:clamp(12px,2.2vh,17px);opacity:0;transition:opacity .3s;pointer-events:none}
+#toast.show{opacity:1}
+#rotate{position:fixed;inset:0;background:#2a2118;color:#fff;display:none;align-items:center;justify-content:center;flex-direction:column;font-size:18px;text-align:center;gap:14px;z-index:9}
+@media (max-aspect-ratio:10/13){#rotate{display:flex}}
+#start{position:fixed;inset:0;background:rgba(30,22,14,.55);display:flex;align-items:center;justify-content:center;z-index:8}
+#start div{background:#fffaf0;border-radius:22px;padding:1.2em 2em;text-align:center;color:#3f3022;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+#start b{display:block;font-size:clamp(18px,4vh,30px);margin-bottom:.3em}
+#start p{margin:.3em 0 1em;font-size:clamp(12px,2.3vh,17px);color:#7d6a55}
+#start button{background:#e8732c;color:#fff;border:0;border-radius:999px;font-size:clamp(15px,3vh,22px);font-weight:800;padding:.55em 1.8em}
+#load{position:fixed;inset:0;background:#2a2118;color:#fffaf0;display:flex;align-items:center;justify-content:center;font-size:18px;z-index:10}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="cv"></canvas>
+  <div id="bubbles"></div>
+  <div id="touch"></div>
+  <div id="lookhint"><b>↕</b>右側を上へなぞると<br>見上げられる</div>
+  <div id="mapbtn" title="地図"><svg viewBox="0 0 24 24" fill="none" stroke="#6b5640" stroke-width="1.8" stroke-linejoin="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg></div>
+  <div id="gear" title="調整">⚙</div>
+  <div id="tune"><div style="margin-bottom:.4em">調整 <small>（試しやすくするためのつまみ）</small></div>
+    <label>歩く速さ <small id="tv_speed"></small><input type="range" id="t_speed" min="0.5" max="1.6" step="0.05"></label>
+    <label>見上げる速さ <small id="tv_look"></small><input type="range" id="t_look" min="0.8" max="4" step="0.1"></label>
+    <div id="tuneclose" style="text-align:right;cursor:pointer">とじる ✕</div></div>
+  <div class="pill" id="coin">コイン 0</div>
+  <div class="pill" id="reqs">頼みごと 0/3</div>
+  <div id="stick"><div id="stickhint">左側のどこでも 指で左右へ</div><div id="knob"></div></div>
+  <div id="talk">💬 話す</div>
+  <div class="pill" id="book">📖 ことば帳</div>
+  <div id="dlg">
+    <img id="dlgface" alt="">
+    <div id="dlgbox"><div id="dlgname"></div><div id="dlgen"></div><div id="dlgja"></div><div id="hint">💡 日本語のヒント</div></div>
+    <div id="choices"></div>
+    <div id="reward"></div>
+  </div>
+  <div id="bookp"><div id="bookclose">とじる ✕</div><h2>📖 ことば帳</h2><ul id="booklist"></ul></div>
+  <div id="toast"></div>
+  <div id="clear"><div><b>🎉 今日の頼みごと 全部できた！</b><p>覚えた言い方は「ことば帳」に入っています</p><span>とじる</span></div></div>
+</div>
+<div id="start"><div><b>リトル・アウェイ</b><p>中央通りを歩いて、お店の人の頼みごとを聞こう</p><p style="margin-top:-.4em">左手: 画面の左側に指を置いて左右へ＝歩く<br>右手: 画面の右側を上下になぞる＝見上げる</p><button id="go">はじめる</button></div></div>
+<div id="rotate"><div style="font-size:42px">📱↻</div>スマホを横にしてね</div>
+<div id="load">読み込み中…</div>
+<script>
+'use strict';
+// ===== 設定（背景の中の位置は、背景1枚の幅・高さに対する割合） =====
+const CFG = {
+  panels: ['img/bg_1.jpg','img/bg_2.jpg','img/bg_3.jpg'],
+  uppers: ['img/up_1.jpg','img/up_2.jpg','img/up_3.jpg'], // 見上げたときの上の階（bg の真上につなぐ）
+  upOverlap: 0.10,           // 上の階を下の背景に重ねる量（なじませる帯。背景の高さに対して）
+  panelAspect: 1.5,          // 背景1枚の 横/縦
+  overlap: 0.0,              // 背景どうしの重ね（割合）
+  zoom: 1.25,                // 背景の拡大（下をそろえて上を切る）
+  groundNear: 0.995,         // 主人公の足の位置（いちばん手前）画面の高さに対して
+  groundFar: 0.84,           // 主人公の足の位置（いちばん奥）
+  playerH: 0.80,             // 手前にいるときの主人公の背の高さ（画面の高さに対して）
+  farScale: 0.80,            // 奥にいるときの大きさの倍率
+  strideFrames: 6,
+  frameShare: [112,34,103,142,11,90], // 各コマで進む量の比（コマ1→2 … 6→1 の足の位置の差）
+  stride: 0.80,              // 6コマ（2歩）で進む距離（背の高さに対して。足が滑らない値）
+  talkRange: 0.20,           // 話す場所（店の人の横の光る輪）からの距離（画面の高さに対して）
+  talkSide: 0.42,            // 話す場所は店の人からこれだけ左（画面の高さに対して）
+  callRange: 0.95,           // 2階の人が声をかけてくる距離（画面の高さに対して）
+  shops: [
+    {id:'bakery', panel:0, x:0.72, bubbleY:0.27, name:'パン屋のおじさん', face:'img/talk_bakery.png',
+     en:'Good morning! What would you like?', ja:'おはよう！ 何にする？',
+     choices:[['Two apples, please.',0],['One baguette, please.',1],['For here, please.',0]],
+     learn:['One baguette, please.','バゲットを1本ください']},
+    {id:'market', panel:1, x:0.60, bubbleY:0.285, name:'果物屋のおかみさん', face:'img/talk_market.png',
+     en:'Hello! How many apples do you need?', ja:'こんにちは！ りんごはいくつ要る？',
+     choices:[['One baguette, please.',0],['For here, please.',0],['Two apples, please.',1]],
+     learn:['Two apples, please.','りんごを2つください']},
+    {id:'cafe', panel:2, x:0.45, bubbleY:0.29, name:'カフェの店員さん', face:'img/talk_cafe.png',
+     en:'Welcome! For here or to go?', ja:'いらっしゃい！ 店内で？ お持ち帰り？',
+     choices:[['For here, please.',1],['Two apples, please.',0],['Yes, I would.',0]],
+     learn:['For here, please.','店内でお願いします']},
+  ],
+  // 2階の窓から声をかけてくる人（位置は上の階の絵 up_N の幅・高さに対する割合）
+  // wx=窓の中心 / top=窓の上端 / foot=人の絵の下の端 / h=人の絵の高さ / front=窓台の植木箱の板（人の手前に重ねる。x0,x1,y0,y1） / seq=手を振るコマの順
+  callers: [
+    {id:'granny', panel:0, wx:0.3232, top:0.51, foot:0.762, h:0.21, front:['img/front_1.png',0.2747,0.3717,0.6797,0.8145], seq:[2,3], pre:'img/win_a_', name:'2階のおばあさん',
+     en:'Good morning, dear! Welcome to our town!', ja:'おはよう！ この町へようこそ！',
+     choices:[['Good night!',0],['Good morning! Thank you!',1],['Nice to meet you, too.',0]],
+     learn:['Good morning! Thank you!','おはようございます！ ありがとう！']},
+    {id:'girl', panel:1, wx:0.5674, top:0.51, foot:0.762, h:0.20, front:['img/front_2.png',0.5169,0.6178,0.6797,0.8145], seq:[2,3,4,3], pre:'img/win_b_', name:'2階の女の子',
+     en:'Hi! Are you new here?', ja:'こんにちは！ この町は初めて？',
+     choices:[['No, thank you.',0],['Yes, I do!',0],['Yes, I am!',1]],
+     learn:['Yes, I am!','うん、そうだよ！']},
+    {id:'uncle', panel:2, wx:0.4157, top:0.51, foot:0.762, h:0.21, front:['img/front_3.png',0.3633,0.4681,0.6797,0.8145], seq:[2,3,4,3], pre:'img/win_c_', name:'2階のおじさん',
+     en:'Hey! The coffee here is great!', ja:'やあ！ ここのコーヒーは最高だよ！',
+     choices:[['You\'re welcome!',0],['Thanks! I\'ll try it.',1],['Nice to meet you!',0]],
+     learn:['Thanks! I\'ll try it.','ありがとう！ 飲んでみるね']},
+  ],
+  props: [ // 手前に置く物（つなぎ目隠し）x=通り全体の中の位置（背景の枚数で数える）
+    {img:'img/fg_lamp.png', at:1.0, h:0.66, foot:0.775, bg:1},
+    {img:'img/fg_lamp.png', at:2.0, h:0.66, foot:0.775, bg:1},
+    {img:'img/fg_planter.png', at:0.04, h:0.17, foot:0.765, bg:1},
+  ],
+  walkers: [
+    {pre:'img/wa_', n:6, dir:-1, speed:0.09, h:0.38, foot:0.755, start:2.6, stride:0.70},
+    {pre:'img/wb_', n:6, dir:1,  speed:0.12, h:0.39, foot:0.765, start:0.3, stride:0.78},
+  ],
+};
+// 調整つまみ（画面の ⚙ で変えられる。端末に覚える）
+const TUNE = Object.assign({speed:0.95, look:2.0}, (()=>{try{return JSON.parse(localStorage.getItem('machiwalk.tune')||'{}')}catch(e){return {}}})());
+
+// ===== 読み込み =====
+const IM = {};
+function load(src){return new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>{console.warn('読み込めない',src);IM[src]=null;r(null)};i.src=src;IM[src]=i;});}
+const srcs=[...CFG.panels,...CFG.uppers,'img/player_idle.png',...CFG.shops.map(s=>s.face),...CFG.props.map(p=>p.img)];
+for(let i=1;i<=6;i++){srcs.push('img/player_w'+i+'.png');for(const w of CFG.walkers)srcs.push(w.pre+i+'.png');}
+for(const c of CFG.callers){c.face=c.pre+'1.png';c.kind='caller';srcs.push(c.front[0]);for(let i=1;i<=4;i++)srcs.push(c.pre+i+'.png');}
+const ok=im=>im&&im.complete&&im.naturalWidth>0;
+
+const cv=document.getElementById('cv'),cx=cv.getContext('2d');
+let W=0,H=0,DPR=1;
+function resize(){DPR=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;}
+addEventListener('resize',resize);resize();
+
+// ===== 状態 =====
+const S={x:0,depth:0,face:1,dist:0,moving:false,coins:0,done:{},greet:{},learned:[],talking:false};
+const BH=()=>H*CFG.zoom;
+let camX=0,camY=0,lookVel=0;
+const haveUp=()=>CFG.uppers.some(u=>ok(IM[u]));
+const maxLook=()=>Math.max(0,(BH()-H)+(haveUp()?BH()*(1-CFG.upOverlap):0));
+const bgTop=()=>H-BH()+camY;                       // 下の背景の上端（画面の座標）
+const bgY=f=>bgTop()+f*BH();
+const upTop=()=>bgTop()-BH()+CFG.upOverlap*BH();   // 上の階の絵の上端
+const upY=f=>upTop()+f*BH();
+const panelW=()=>BH()*CFG.panelAspect*(1-CFG.overlap);
+const worldW=()=>panelW()*CFG.panels.length+BH()*CFG.panelAspect*CFG.overlap;
+
+// 上の階の絵の下の端をなじませる（下へ行くほど透ける帯を前もって作る）
+const UPC={};
+function prepUpper(src){const im=IM[src];if(!ok(im))return null;if(UPC[src])return UPC[src];
+  const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const g=c.getContext('2d');g.drawImage(im,0,0);
+  const band=CFG.upOverlap*c.height;g.globalCompositeOperation='destination-out';const gr=g.createLinearGradient(0,c.height-band,0,c.height);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(0,0,0,1)');g.fillStyle=gr;g.fillRect(0,c.height-band,c.width,band);
+  return UPC[src]=c;}
+
+// ===== 指の入力（左半分＝その場に出るスティック／右半分＝上下になぞって見上げる） =====
+const $=id=>document.getElementById(id);
+const stick=$('stick'),knob=$('knob'),tz=$('touch');
+const inp={x:0,y:0};
+let sid=null,lid=null,base={x:0,y:0},lookLast=0,lookLastT=0,lookStart=null,usedStick=false,usedLook=false;
+function stickSet(e){const R=stick.offsetWidth/2;let dx=e.clientX-base.x,dy=e.clientY-base.y;const m=Math.hypot(dx,dy),lim=R*0.62;if(m>lim){dx*=lim/m;dy*=lim/m;}knob.style.transform=`translate(${dx}px,${dy}px)`;inp.x=dx/lim;inp.y=dy/lim;}
+function stickRelease(){sid=null;inp.x=0;inp.y=0;knob.style.transform='';stick.classList.remove('live');stick.style.left=stick.style.top=stick.style.bottom='';}
+tz.addEventListener('pointerdown',e=>{
+  if(S.talking)return;
+  if(near&&near.kind){const r=bubbles[near.id].getBoundingClientRect();if(r.width&&e.clientX>r.left-6&&e.clientX<r.right+6&&e.clientY>r.top-6&&e.clientY<r.bottom+6){openTalk(near);return;}}
+  try{tz.setPointerCapture(e.pointerId)}catch(_){}
+  if(e.clientX<W*0.5){
+    if(sid!==null)return;sid=e.pointerId;
+    const R=stick.offsetWidth/2;base.x=Math.max(R+4,Math.min(W-R-4,e.clientX));base.y=Math.max(R+4,Math.min(H-R-4,e.clientY));
+    stick.style.left=(base.x-R)+'px';stick.style.top=(base.y-R)+'px';stick.style.bottom='auto';stick.classList.add('live');
+    if(!usedStick){usedStick=true;$('stickhint').style.opacity=0;}
+    stickSet(e);
+  }else{
+    if(lid!==null)return;lid=e.pointerId;lookLast=e.clientY;lookLastT=performance.now();lookVel=0;lookStart={x:e.clientX,y:e.clientY,t:lookLastT};
+  }
+});
+tz.addEventListener('pointermove',e=>{
+  if(e.pointerId===sid)stickSet(e);
+  else if(e.pointerId===lid){const t=performance.now(),dy=e.clientY-lookLast;lookLast=e.clientY;const d=-dy*TUNE.look;camY=Math.max(0,Math.min(maxLook(),camY+d));
+    const dt=Math.max(1,t-lookLastT)/1000;lookLastT=t;lookVel=lookVel*0.5+(d/dt)*0.5;
+    if(!usedLook&&Math.abs(e.clientY-lookStart.y)>12){usedLook=true;$('lookhint').style.opacity=0;}}
+});
+function ptrEnd(e){
+  if(e.pointerId===sid)stickRelease();
+  else if(e.pointerId===lid){lid=null;
+    if(performance.now()-lookLastT>90)lookVel=0;   // 止めてから離したら流さない
+    if(lookStart&&Math.hypot(e.clientX-lookStart.x,e.clientY-lookStart.y)<12&&performance.now()-lookStart.t<400){lookVel=0;tapAt(e.clientX,e.clientY);}
+  }
+}
+tz.addEventListener('pointerup',ptrEnd);tz.addEventListener('pointercancel',ptrEnd);
+addEventListener('wheel',e=>{if(S.talking)return;camY=Math.max(0,Math.min(maxLook(),camY-e.deltaY*0.8));},{passive:true});
+const keys={};addEventListener('keydown',e=>{keys[e.key]=1;if(e.key===' '||e.key==='Enter')tryTalk();});addEventListener('keyup',e=>{keys[e.key]=0;});
+
+// ===== 吹き出し =====
+const bubbles={};
+for(const s of [...CFG.shops,...CFG.callers]){const b=document.createElement('div');b.className='bubble'+(s.kind?' call':'');b.textContent='頼みごと';$('bubbles').appendChild(b);bubbles[s.id]=b;}
+
+// ===== 会話 =====
+let near=null;
+function tryTalk(){if(!near||S.talking)return;openTalk(near);}
+$('talk').addEventListener('click',tryTalk);
+$('hint').addEventListener('click',()=>{$('dlgja').classList.remove('hide');$('hint').style.display='none';});
+function doneOf(s){return s.kind==='caller'?S.greet:S.done;}
+function openTalk(s){
+  S.talking=true;inp.x=inp.y=0;stickRelease();lid=null;lookVel=0;
+  $('dlgface').src=s.face;$('dlgname').textContent=s.name;
+  const again=doneOf(s)[s.id];
+  $('dlgen').textContent=again?(s.kind?'Have a nice day!':'Thank you again! See you!'):s.en;
+  $('dlgja').textContent=again?(s.kind?'いい一日を！':'また来てね！'):s.ja;$('dlgja').classList.toggle('hide',!again);$('hint').style.display=again?'none':'';
+  const box=$('choices');box.innerHTML='';
+  const list=again?[['Bye! See you!',1]]:s.choices;
+  for(const [t,okk] of list){const d=document.createElement('div');d.className='ch';d.textContent=t;
+    d.onclick=()=>{if(box.dataset.lock)return;
+      if(okk){d.classList.add('ok');box.dataset.lock=1;beep(true);clearTimeout(tt);$('toast').classList.remove('show');box.querySelectorAll('.miss').forEach(m=>m.remove());
+        if(!again){doneOf(s)[s.id]=1;const c=s.kind?5:10;S.coins+=c;S.learned.push(s.learn);reward('+'+c+' コイン');updHud(!!s.kind);}
+        setTimeout(closeTalk,again?500:1400);}
+      else{d.classList.add('ng');beep(false);setTimeout(()=>d.classList.remove('ng'),400);box.querySelectorAll('.miss').forEach(m=>m.remove());const m=document.createElement('div');m.className='miss';m.textContent=s.kind?'✕ あいさつに合っていないよ。もう一度':'✕ 質問に合っていないよ。もう一度';d.after(m);}};
+    box.appendChild(d);}
+  delete box.dataset.lock;$('dlg').classList.add('show');
+}
+function closeTalk(){$('dlg').classList.remove('show');S.talking=false;}
+function reward(t){const r=$('reward');r.textContent=t;r.classList.add('show');setTimeout(()=>r.classList.remove('show'),1100);}
+let tt;function toast(t,ms){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('show'),ms||1800);}
+function updHud(skipClear){$('coin').textContent='コイン '+S.coins;$('reqs').textContent='頼みごと '+Object.keys(S.done).length+'/'+CFG.shops.length;
+  if(!skipClear&&Object.keys(S.done).length===CFG.shops.length)setTimeout(()=>{$('clear').classList.add('show');beep(true);},1600);}
+$('clear').addEventListener('click',()=>$('clear').classList.remove('show'));
+$('book').addEventListener('click',()=>{S.talking=true;inp.x=inp.y=0;stickRelease();const ul=$('booklist');ul.innerHTML=S.learned.length?'':'<li style="color:#8a7660">まだありません。お店の人と話してみよう</li>';for(const [en,ja] of S.learned){const li=document.createElement('li');li.innerHTML=en+'<span>'+ja+'</span>';ul.appendChild(li);}$('bookp').classList.add('show');});
+$('bookclose').addEventListener('click',()=>{$('bookp').classList.remove('show');S.talking=false;});
+$('mapbtn').addEventListener('click',()=>toast('この試作は「中央通り」だけです'));
+// 調整つまみ
+function tuneShow(){$('t_speed').value=TUNE.speed;$('t_look').value=TUNE.look;$('tv_speed').textContent='×'+(+TUNE.speed).toFixed(2);$('tv_look').textContent='×'+(+TUNE.look).toFixed(1);}
+$('gear').addEventListener('click',()=>{tuneShow();$('tune').classList.toggle('show');});
+$('tuneclose').addEventListener('click',()=>$('tune').classList.remove('show'));
+for(const k of ['speed','look'])$('t_'+k).addEventListener('input',e=>{TUNE[k]=+e.target.value;tuneShow();try{localStorage.setItem('machiwalk.tune',JSON.stringify(TUNE))}catch(_){}});
+
+// ===== 音（小さな効果音だけ） =====
+let AC=null;function beep(ok,call){try{AC=AC||new AudioContext();const o=AC.createOscillator(),g=AC.createGain();o.type='sine';const t=AC.currentTime;
+  if(call){o.frequency.setValueAtTime(740,t);o.frequency.setValueAtTime(988,t+.08);g.gain.setValueAtTime(.07,t);}else{o.frequency.setValueAtTime(ok?660:220,t);if(ok)o.frequency.setValueAtTime(880,t+.09);g.gain.setValueAtTime(.12,t);}
+  g.gain.exponentialRampToValueAtTime(.001,t+.25);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+.26);}catch(e){}}
+
+// ===== 歩く人・2階の人 =====
+const walkers=CFG.walkers.map(w=>({...w,x:0,dist:0,init:false}));
+const callerState={};for(const c of CFG.callers)callerState[c.id]={calling:false,since:0,called:false};
+let toldLook=false;
+function callerGeom(c){const UH=BH(),pw=panelW(),pwF=UH*CFG.panelAspect;const wx=(c.panel+c.wx)*pw;const h=c.h*UH;const f=c.front;
+  return {sx:wx-camX,wx,sill:upY(f[3]),h,top:upY(c.top),foot:upY(c.foot),fx:c.panel*pw+f[1]*pwF-camX,fw:(f[2]-f[1])*pwF,fy:upY(f[3]),fh:(f[4]-f[3])*UH,fbot:upY(f[4])};}
+function callerInView(g){return g.sill>H*0.12&&g.top<H*0.9;}
+function tapAt(x,y){
+  for(const c of CFG.callers){const g=callerGeom(c);if(!callerInView(g))continue;
+    if(Math.abs(x-g.sx)<g.h*0.5&&y>g.sill-g.h*1.05&&y<g.sill+10){
+      if(Math.abs(S.x-g.wx)<CFG.callRange*H)openTalk(c);else toast('もう少し近くまで歩いて行こう');return;}}
+}
+
+// ===== 1コマ =====
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  const pw=panelW(),ww=worldW();
+  if(!S.init){S.x=Math.max(H*0.62,W*0.42);S.init=1;}
+  // 入力
+  let ix=inp.x,iy=inp.y;
+  if(keys.ArrowLeft||keys.a)ix=-1;if(keys.ArrowRight||keys.d)ix=1;if(keys.ArrowUp||keys.w)iy=-1;if(keys.ArrowDown||keys.s)iy=1;
+  if(S.talking){ix=iy=0;}
+  const mag=Math.min(1,Math.hypot(ix,iy));
+  const dead=0.15;
+  const k=mag<dead?0:(mag-dead)/(1-dead);
+  const sc=1-(1-CFG.farScale)*S.depth;
+  const hx=Math.min(1,Math.abs(ix)*2.2);
+  const vx=(mag?ix/mag:0)*k*TUNE.speed*H*sc, vd=(mag?iy/mag:0)*k*1.1*hx;
+  S.x=Math.max(H*0.62,Math.min(ww-H*0.3,S.x+vx*dt));
+  S.depth=Math.max(0,Math.min(1,S.depth-vd*dt*0.9));
+  if(Math.abs(ix)>0.2)S.face=ix>0?1:-1;
+  const moved=Math.abs(vx*dt)+Math.abs(vd*dt)*H*0.25;
+  S.moving=k>0.02&&Math.abs(vx)>H*0.02;
+  if(S.moving)S.dist+=moved;
+  // カメラ（横は主人公について行く・縦は右手で動かす。離したあとは少しだけ流れて止まる）
+  const target=Math.max(0,Math.min(ww-W,S.x-W*0.42));
+  camX+= (target-camX)*Math.min(1,dt*6);
+  if(keys.PageUp||keys.i)camY+=H*1.4*dt;if(keys.PageDown||keys.k)camY-=H*1.4*dt;
+  if(lid===null&&Math.abs(lookVel)>2){camY+=lookVel*dt;lookVel*=Math.pow(0.02,dt);}
+  const ml=maxLook();if(camY<0){camY=0;lookVel=0;}if(camY>ml){camY=ml;lookVel=0;}
+  // 描く
+  cx.setTransform(DPR,0,0,DPR,0,0);cx.clearRect(0,0,W,H);
+  const pwFull=BH()*CFG.panelAspect;
+  CFG.panels.forEach((p,i)=>{const im=IM[p];if(!ok(im))return;const x=i*pw-camX;if(x>W||x+pwFull<0)return;cx.drawImage(im,Math.round(x),bgTop(),Math.ceil(pwFull)+1,BH());});
+  if(upTop()+BH()>0)CFG.uppers.forEach((p,i)=>{const c=prepUpper(p);if(!c)return;const x=i*pw-camX;if(x>W||x+pwFull<0)return;cx.drawImage(c,Math.round(x),upTop(),Math.ceil(pwFull)+1,BH());});
+  // 2階の窓の人（窓台より下は切る。手を振るのは別の絵のコマ送り）
+  for(const c of CFG.callers){const g=callerGeom(c),st=callerState[c.id];
+    const inRange=S.started&&Math.abs(S.x-g.wx)<CFG.callRange*H;
+    if(inRange&&!st.calling){st.calling=true;st.since=now;if(!S.greet[c.id]&&!st.called){st.called=true;beep(true,true);if(!callerInView(g)&&!toldLook){toldLook=true;toast('上から声がする！ 右側を指で上へなぞって見上げよう',3200);}}}
+    if(!inRange)st.calling=false;
+    if(g.sill<-g.h||g.top>H||g.sx<-g.h||g.sx>W+g.h)continue;
+    const waving=st.calling&&(!S.greet[c.id]||now-st.since<2600);
+    const f=waving?c.seq[Math.floor(now/190)%c.seq.length]:1;const im=IM[c.pre+f+'.png'];if(!ok(im))continue;
+    cx.save();cx.beginPath();cx.rect(g.sx-g.h*1.5,g.fbot-g.h*2,g.h*3,g.h*2);cx.clip();sprite(im,g.sx,g.foot,g.h,1);cx.restore();
+    const fi=IM[c.front[0]];if(ok(fi))cx.drawImage(fi,g.fx,g.fy,g.fw,g.fh);}
+  // 話す場所の光る輪（人より先に描く）
+  const footY=(CFG.groundNear-(CFG.groundNear-CFG.groundFar)*S.depth)*H+camY;
+  for(const s of CFG.shops){if(S.done[s.id]||S.talking)continue;const spot=(s.panel+s.x)*pw-CFG.talkSide*H;const isNear=Math.abs(spot-S.x)<CFG.talkRange*H;
+    const gx=spot-camX,gy=CFG.groundNear*H-H*0.01+camY;if(gy-H*0.05>H)continue;const a=isNear?0.55:0.28+0.12*Math.sin(now/300);
+    cx.save();cx.globalCompositeOperation='lighter';const g=cx.createRadialGradient(gx,gy,0,gx,gy,H*0.16);g.addColorStop(0,`rgba(255,214,120,${a})`);g.addColorStop(1,'rgba(255,214,120,0)');cx.fillStyle=g;cx.beginPath();cx.ellipse(gx,gy,H*0.17,H*0.035,0,0,Math.PI*2);cx.fill();cx.restore();}
+  // 並べて描く物（奥から手前へ）
+  const list=[];
+  for(const w of walkers){
+    if(!w.init){w.x=w.start*pw;w.init=true;}
+    w.x+=w.dir*w.speed*BH()*dt;w.dist+=w.speed*BH()*dt;
+    if(w.dir<0&&w.x<-H*0.4)w.x=ww+H*0.4;if(w.dir>0&&w.x>ww+H*0.4)w.x=-H*0.4;
+    const f=Math.floor(w.dist/(w.stride*w.h*BH()/6))%6+1;
+    list.push({y:bgY(w.foot),draw:()=>sprite(IM[w.pre+f+'.png'],w.x-camX,bgY(w.foot),w.h*BH(),1)});
+  }
+  const ph=CFG.playerH*H*sc;
+  let pf=0;if(S.moving){const fs=CFG.frameShare,tot=fs.reduce((a,b)=>a+b,0),cyc=CFG.stride*ph;let ph0=(S.dist%cyc)/cyc*tot;pf=1;for(let i=0;i<6;i++){if(ph0<fs[i]){pf=i+1;break;}ph0-=fs[i];}}
+  list.push({y:footY,draw:()=>{shadow(S.x-camX,footY,ph);sprite(pf?IM['img/player_w'+pf+'.png']:IM['img/player_idle.png'],S.x-camX,footY,ph,S.face);}});
+  for(const p of CFG.props){const fy=p.bg?bgY(p.foot):p.foot*H,hh=p.bg?p.h*BH():p.h*H;list.push({y:fy+1,draw:()=>sprite(IM[p.img],p.at*pw-camX,fy,hh,1)});}
+  list.sort((a,b)=>a.y-b.y).forEach(o=>{o.draw();});
+  // 話せる相手（2階の人が見えていて近ければ先に。主人公が画面に見えているときだけお店の人）
+  near=null;
+  for(const c of CFG.callers){if(S.greet[c.id])continue;const g=callerGeom(c);if(callerInView(g)&&Math.abs(S.x-g.wx)<CFG.callRange*H){near=c;break;}}
+  const pinned=[];
+  // 2階の人の吹き出し（窓が画面の上に隠れているときは、上の端に「⬆」つきで出す）
+  for(const c of CFG.callers){const g=callerGeom(c),st=callerState[c.id],b=bubbles[c.id];
+    const greeted=!!S.greet[c.id];
+    const show=!S.talking&&st.calling&&g.sx>-120&&g.sx<W+120&&(!greeted||now-st.since<2600);
+    if(!show){b.style.display='none';continue;}
+    b.style.display='';const inView=callerInView(g);
+    b.classList.toggle('up',!inView);b.classList.toggle('near',near===c);
+    b.innerHTML=greeted?'👋 Have a nice day!':((inView?'':'⬆ ')+c.en+(inView?'<small>'+(near===c?'👆 ここを押して返事':'')+'</small>':''));
+    const bw=b.offsetWidth||160;
+    if(inView){const right=g.fx+g.fw+10,left=g.fx-10,toR=right+bw<W-8||left-bw<8;b.classList.toggle('side',toR);b.classList.toggle('sideL',!toR);
+      b.style.left=(toR?Math.max(8,right):Math.min(W-8,left))+'px';b.style.top=Math.max(b.offsetHeight/2+6,Math.min(H-b.offsetHeight/2-6,g.foot-g.h*0.62))+'px';}
+    else{b.classList.remove('side','sideL');const lo=Math.min(W*0.5,170)+bw/2,hi=Math.max(lo,W-Math.min(W*0.4,290)-bw/2);const bx=Math.max(lo,Math.min(hi,g.sx));b.style.left=bx+'px';b.style.top='10px';
+      pinned.push({l:bx-bw/2-6,r:bx+bw/2+6,b:10+b.offsetHeight+6});}}
+  const playerVisible=footY-ph*0.35<H;
+  const headY=footY-ph;
+  for(const s of CFG.shops){const wx=(s.panel+s.x)*pw,sx=wx-camX,b=bubbles[s.id];
+    const spot=wx-CFG.talkSide*H;
+    const isNear=playerVisible&&S.x>spot-CFG.talkRange*H&&S.x<wx+0.3*H;if(isNear&&!near)near=s;
+    let by=bgY(s.bubbleY);if(Math.abs(wx-S.x)<ph*0.35)by=Math.min(by,headY-8);
+    const bw=b.offsetWidth||80;const bx=Math.max(bw/2+Math.min(84,H*0.14),Math.min(W-bw/2-8,sx));
+    b.style.left=bx+'px';const underHud=bx+bw/2>W-250||bx-bw/2<Math.min(84,H*0.14)+10;let btop=Math.max(b.offsetHeight+(underHud?Math.min(58,H*0.13):4),by);
+    for(const q of pinned)if(bx+bw/2>q.l&&bx-bw/2<q.r&&btop-b.offsetHeight<q.b)btop=q.b+b.offsetHeight+4;b.style.top=btop+'px';
+    b.classList.toggle('done',!!S.done[s.id]);b.classList.toggle('near',near===s&&!S.done[s.id]);
+    b.textContent=S.done[s.id]?'✓ ありがとう':(near===s?'💬 話そう':'頼みごと');
+    b.style.display=(sx<-200||sx>W+200||S.talking||by>H+40)?'none':'';}
+  let talkOk=!!near&&!S.talking;
+  if(talkOk&&near.kind){const g=callerGeom(near),tr=$('talk').getBoundingClientRect();if(g.fx<tr.right+8&&g.fx+g.fw>tr.left-8&&g.top<tr.bottom+8&&g.fbot>tr.top-8)talkOk=false;}
+  $('talk').classList.toggle('on',talkOk);
+  $('talk').textContent=near&&near.kind?'💬 返事する':'💬 話す';
+  requestAnimationFrame(frame);
+}
+function sprite(im,x,foot,h,face){if(!ok(im))return;const w=im.width*h/im.height;cx.save();cx.translate(x,foot);if(face<0)cx.scale(-1,1);cx.drawImage(im,-w/2,-h,w,h);cx.restore();}
+function shadow(x,y,h){cx.save();cx.fillStyle='rgba(40,25,10,.22)';cx.beginPath();cx.ellipse(x,y-h*0.008,h*0.16,h*0.025,0,0,Math.PI*2);cx.fill();cx.restore();}
+
+Promise.all(srcs.map(load)).then(()=>{$('load').style.display='none';updHud(true);requestAnimationFrame(frame);});
+$('go').addEventListener('click',()=>{$('start').style.display='none';S.started=true;beep(true);
+  const el=document.documentElement;if(el.requestFullscreen&&matchMedia('(pointer:coarse)').matches){el.requestFullscreen().then(()=>{try{screen.orientation.lock('landscape')}catch(e){}}).catch(()=>{});}});
+</script>
+</body>
+</html>
