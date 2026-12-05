@@ -337,7 +337,9 @@ function frame(now){
   if(camF===null)camF=target;camF+=(target-camF)*Math.min(1,dt*6);
   // 右手で横へ見回した分（指に付いて動く・離すと少し流れて止まる・歩き出すと主人公の所へ戻る）
   if(lid===null&&Math.abs(lookVelX)>2){offX+=lookVelX*dt;lookVelX*=Math.pow(0.02,dt);}
-  if(S.moving&&lid===null){offX*=Math.pow(0.08,dt);lookVelX=0;}
+  // 歩いている間（左手で歩いている・まだ進んでいる）は、右手を離していれば上も横も元の見え方へ戻す
+  const walkBack=(sid!==null&&Math.hypot(inp.x,inp.y)>0.15)||S.moving;
+  if(walkBack&&lid===null){offX*=Math.pow(0.06,dt);camY*=Math.pow(0.06,dt);lookVelX=0;lookVel=0;if(Math.abs(offX)<0.5)offX=0;if(camY<0.5)camY=0;}
   offX=Math.max(-W*0.9,Math.min(W*0.9,offX));
   camX=Math.max(0,Math.min(Math.max(0,ww-W),camF+offX));offX=camX-camF;
   if(keys.PageUp||keys.i)camY+=H*1.4*dt;if(keys.PageDown||keys.k)camY-=H*1.4*dt;
